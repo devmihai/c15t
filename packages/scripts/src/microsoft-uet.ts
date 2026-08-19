@@ -1,4 +1,5 @@
 import type { Script } from 'c15t';
+import { escapeJavaScriptString } from './utils/escape';
 
 // Extended Window interface to include microsoft uet specific properties
 declare global {
@@ -43,6 +44,7 @@ export interface MicrosoftUetOptions {
  */
 export function microsoftUet({ id, script }: MicrosoftUetOptions): Script {
 	const category = script?.category ?? 'marketing';
+	const escapedId = escapeJavaScriptString(id);
 
 	return {
 		id: script?.id ?? 'microsoft-uet',
@@ -53,7 +55,7 @@ export function microsoftUet({ id, script }: MicrosoftUetOptions): Script {
         var f,n,i;
         w[u]=w[u]||[],f=function()
         {
-            var o={ti:"${id}", enableAutoSpaTracking: true};
+            var o={ti:"${escapedId}", enableAutoSpaTracking: true};
             o.q=w[u],w[u]=new UET(o),w[u].push("pageLoad")
         },
         n=d.createElement(t),n.src=r,n.async=1,n.onload=n.onreadystatechange=function()
