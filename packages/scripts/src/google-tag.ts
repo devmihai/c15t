@@ -1,4 +1,5 @@
 import type { AllConsentNames, Script } from 'c15t';
+import { escapeJavaScriptString } from './utils/escape';
 
 import {
 	DEFAULT_GTM_CONSENT_CONFIG,
@@ -46,6 +47,7 @@ export interface GtagOptions {
  * @returns The Google Tag Manager script.
  */
 export function gtag({ id, script, category }: GtagOptions): Script {
+	const escapedId = escapeJavaScriptString(id);
 	return {
 		...script,
 		id: script?.id ? script.id : 'gtag',
@@ -76,7 +78,7 @@ export function gtag({ id, script, category }: GtagOptions): Script {
       ...${JSON.stringify(gtmConsent)},
     });
  		window.gtag('js', new Date());
-		window.gtag('config', '${id}');
+		window.gtag('config', '${escapedId}');
   `;
 
 			if (!document.head) {

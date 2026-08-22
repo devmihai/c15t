@@ -1,4 +1,5 @@
 import type { Script } from 'c15t';
+import { escapeJavaScriptString } from './utils/escape';
 
 export interface XPixelContent {
 	/**
@@ -125,6 +126,7 @@ export interface XPixelOptions {
  * @see {@link https://ads.twitter.com/help/article/x-pixel} X Pixel documentation
  */
 export function xPixel({ pixelId, script }: XPixelOptions): Script {
+	const escapedPixelId = escapeJavaScriptString(pixelId);
 	return {
 		id: script?.id ?? 'x-pixel',
 		category: script?.category ?? 'marketing',
@@ -132,7 +134,7 @@ export function xPixel({ pixelId, script }: XPixelOptions): Script {
 !function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);
 },s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='${script?.src ?? 'https://static.ads-twitter.com/uwt.js'}',
 a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');
-twq('config','${pixelId}');
+twq('config','${escapedPixelId}');
 		`.trim(),
 		onDelete: (rest) => {
 			delete window.twq;

@@ -1,4 +1,5 @@
 import type { Script } from 'c15t';
+import { escapeJavaScriptString } from './utils/escape';
 
 /**
  * Represents the `contents` array object property.
@@ -172,6 +173,7 @@ export interface MetaPixelOptions {
  * @see {@link https://developers.facebook.com/docs/meta-pixel/get-started} Meta Pixel documentation
  */
 export function metaPixel({ pixelId, script }: MetaPixelOptions): Script {
+	const escapedPixelId = escapeJavaScriptString(pixelId);
 	return {
 		id: script?.id ?? 'meta-pixel',
 		category: script?.category ?? 'marketing',
@@ -185,7 +187,7 @@ t.src=v;s=b.getElementsByTagName(e)[0];
 s.parentNode.insertBefore(t,s)}(window, document,'script',
 '${script?.src ?? 'https://connect.facebook.net/en_US/fbevents.js'}');
 fbq('consent', 'grant');
-fbq('init', '${pixelId}');
+fbq('init', '${escapedPixelId}');
 fbq('track', 'PageView');
 		`.trim(),
 		// This is a persistent script because it has an API to manage the consent state

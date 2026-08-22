@@ -1,4 +1,5 @@
 import type { Script } from 'c15t';
+import { escapeJavaScriptString } from './utils/escape';
 
 // Extended Window interface to include linkedin insights specific properties
 declare global {
@@ -52,6 +53,7 @@ export function linkedinInsights({
 	script,
 }: LinkedInInsightsOptions): Script {
 	const category = script?.category ?? 'marketing';
+	const escapedId = escapeJavaScriptString(id);
 
 	return {
 		id: script?.id ?? 'linkedin-insights',
@@ -72,7 +74,7 @@ s.parentNode.insertBefore(b, s);})(window.lintrk);
 			setupScript.id = `${elementId}-init`;
 
 			setupScript.textContent = `
-      _linkedin_partner_id = "${id}";
+      _linkedin_partner_id = "${escapedId}";
       window._linkedin_data_partner_ids = window._linkedin_data_partner_ids || [];
       window._linkedin_data_partner_ids.push(_linkedin_partner_id);
      `;
