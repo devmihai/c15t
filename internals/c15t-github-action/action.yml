@@ -95,7 +95,7 @@ inputs:
     description: "Vercel Org (Team) ID"
     required: false
   working_directory:
-    description: "Directory to deploy (docs working directory)"
+    description: "Directory to deploy (relative path within repository, e.g., .docs or packages/docs)"
     required: false
     default: ".docs"
   framework:

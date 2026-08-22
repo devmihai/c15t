@@ -200,6 +200,36 @@ function templateAliasDomains(domains: string[] | undefined): string[] {
 }
 
 /**
+ * Validates that the resolved working directory is within the workspace root.
+ * This prevents path traversal attacks where malicious inputs could read files
+ * outside the checked-out repository.
+ *
+ * @param resolvedPath - The absolute path to validate
+ * @param workspaceRoot - The absolute workspace root path
+ * @throws {Error} When the resolved path escapes the workspace
+ */
+function validateWorkingDirectory(
+	resolvedPath: string,
+	workspaceRoot: string
+): void {
+	// Normalize both paths to handle different separators and resolve symlinks
+	const normalizedResolved = path.resolve(resolvedPath);
+	const normalizedWorkspace = path.resolve(workspaceRoot);
+
+	// Check if the resolved path starts with the workspace root
+	// Use path.relative to ensure proper boundary checking
+	const relativePath = path.relative(normalizedWorkspace, normalizedResolved);
+
+	// If relative path starts with '..' or is absolute, it's outside workspace
+	if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+		throw new Error(
+			`Security: working_directory "${resolvedPath}" is outside the repository workspace "${workspaceRoot}". ` +
+				`Path traversal is not allowed. Use repository-relative paths only.`
+		);
+	}
+}
+
+/**
  * Deploys the directory at `workingDirectory` to Vercel using the v13 API.
  * Optionally assigns an alias domain if `aliasDomain` and `aliasBranch` match.
  *
@@ -210,7 +240,16 @@ function templateAliasDomains(domains: string[] | undefined): string[] {
 export async function deployToVercel(
 	options: VercelDeployOptions
 ): Promise<VercelDeployResult> {
+	// Resolve working directory to absolute path
 	const cwd = path.resolve(options.workingDirectory || '.');
+
+	// Determine workspace root from GitHub Actions environment or current working directory
+	// GITHUB_WORKSPACE is set by GitHub Actions to the checkout directory
+	const workspaceRoot = process.env.GITHUB_WORKSPACE || process.cwd();
+
+	// Validate that the working directory is within the workspace to prevent path traversal
+	validateWorkingDirectory(cwd, workspaceRoot);
+
 	const branch = getBranch(process.env);
 	let target: DeployTarget;
 	if (typeof options.target === 'string' && options.target.trim() !== '') {
