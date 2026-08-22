@@ -67,7 +67,7 @@ export const vercelProjectId = core.getInput('vercel_project_id', {
 });
 /** Vercel org/team ID. */
 export const vercelOrgId = core.getInput('vercel_org_id', { required: false });
-/** Directory to deploy (relative to repo root). */
+/** Directory to deploy (relative to repo root, validated to prevent path traversal). */
 export const vercelWorkingDirectory =
 	core.getInput('working_directory', { required: false }) || '.docs';
 /** Vercel framework name. */

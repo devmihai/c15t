@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
 describe('vercel-client target resolution', () => {
 	describe('resolveTarget', () => {
@@ -207,6 +210,179 @@ describe('vercel-client target resolution', () => {
 			// Test that undefined handling works
 			const target = resolveTarget(env);
 			expect(target).toBe('staging');
+		});
+	});
+
+	describe('path traversal security', () => {
+		let testWorkspace: string;
+		let originalWorkspace: string | undefined;
+
+		beforeEach(() => {
+			// Create a temporary workspace directory for testing
+			testWorkspace = join(tmpdir(), `test-workspace-${Date.now()}`);
+			mkdirSync(testWorkspace, { recursive: true });
+			// Create a package.json in the test workspace
+			writeFileSync(join(testWorkspace, 'package.json'), '{}');
+			// Save original GITHUB_WORKSPACE
+			originalWorkspace = process.env.GITHUB_WORKSPACE;
+			// Set GITHUB_WORKSPACE to our test directory
+			process.env.GITHUB_WORKSPACE = testWorkspace;
+		});
+
+		afterEach(() => {
+			// Restore original GITHUB_WORKSPACE
+			if (originalWorkspace !== undefined) {
+				process.env.GITHUB_WORKSPACE = originalWorkspace;
+			} else {
+				delete process.env.GITHUB_WORKSPACE;
+			}
+			// Clean up test workspace
+			if (existsSync(testWorkspace)) {
+				rmSync(testWorkspace, { recursive: true, force: true });
+			}
+		});
+
+		it('should reject parent directory traversal with ../', async () => {
+			vi.resetModules();
+			const { deployToVercel } = await import('../src/deploy/vercel-client');
+
+			const options = {
+				token: 'test-token',
+				projectId: 'test-project',
+				orgId: 'test-org',
+				workingDirectory: '../outside',
+			};
+
+			await expect(deployToVercel(options)).rejects.toThrow(
+				/Security: working_directory.*is outside the repository workspace/
+			);
+		});
+
+		it('should reject absolute paths outside workspace', async () => {
+			vi.resetModules();
+			const { deployToVercel } = await import('../src/deploy/vercel-client');
+
+			const options = {
+				token: 'test-token',
+				projectId: 'test-project',
+				orgId: 'test-org',
+				workingDirectory: '/etc/passwd',
+			};
+
+			await expect(deployToVercel(options)).rejects.toThrow(
+				/Security: working_directory.*is outside the repository workspace/
+			);
+		});
+
+		it('should reject complex traversal attempts', async () => {
+			vi.resetModules();
+			const { deployToVercel } = await import('../src/deploy/vercel-client');
+
+			const options = {
+				token: 'test-token',
+				projectId: 'test-project',
+				orgId: 'test-org',
+				workingDirectory: 'subdir/../../outside',
+			};
+
+			await expect(deployToVercel(options)).rejects.toThrow(
+				/Security: working_directory.*is outside the repository workspace/
+			);
+		});
+
+		it('should allow valid subdirectory within workspace', async () => {
+			vi.resetModules();
+
+			// Create a subdirectory in the test workspace
+			const subdir = join(testWorkspace, '.docs');
+			mkdirSync(subdir, { recursive: true });
+			writeFileSync(join(subdir, 'package.json'), '{}');
+
+			// Mock https to prevent actual network calls
+			const mockReq = {
+				write: vi.fn(),
+				end: vi.fn(),
+				on: vi.fn(),
+			};
+			const mockRes = {
+				statusCode: 200,
+				on: vi.fn((event: string, handler: (data?: Buffer) => void) => {
+					if (event === 'data') {
+						handler(Buffer.from(JSON.stringify({ url: 'https://test.vercel.app' })));
+					} else if (event === 'end') {
+						handler();
+					}
+					return mockRes;
+				}),
+			};
+			const mockHttpsRequest = vi
+				.fn()
+				.mockImplementation((_options, callback) => {
+					setTimeout(() => callback(mockRes), 0);
+					return mockReq;
+				});
+
+			vi.doMock('node:https', () => ({
+				default: { request: mockHttpsRequest },
+			}));
+
+			const { deployToVercel } = await import('../src/deploy/vercel-client');
+
+			const options = {
+				token: 'test-token',
+				projectId: 'test-project',
+				orgId: 'test-org',
+				workingDirectory: '.docs',
+			};
+
+			// Should not throw - valid subdirectory
+			const result = await deployToVercel(options);
+			expect(result.url).toBe('https://test.vercel.app');
+		});
+
+		it('should allow current directory', async () => {
+			vi.resetModules();
+
+			// Mock https to prevent actual network calls
+			const mockReq = {
+				write: vi.fn(),
+				end: vi.fn(),
+				on: vi.fn(),
+			};
+			const mockRes = {
+				statusCode: 200,
+				on: vi.fn((event: string, handler: (data?: Buffer) => void) => {
+					if (event === 'data') {
+						handler(Buffer.from(JSON.stringify({ url: 'https://test.vercel.app' })));
+					} else if (event === 'end') {
+						handler();
+					}
+					return mockRes;
+				}),
+			};
+			const mockHttpsRequest = vi
+				.fn()
+				.mockImplementation((_options, callback) => {
+					setTimeout(() => callback(mockRes), 0);
+					return mockReq;
+				});
+
+			vi.doMock('node:https', () => ({
+				default: { request: mockHttpsRequest },
+			}));
+
+			const { deployToVercel } = await import('../src/deploy/vercel-client');
+
+			const options = {
+				token: 'test-token',
+				projectId: 'test-project',
+				orgId: 'test-org',
+				workingDirectory: '.',
+			};
+
+			// Should not throw - current directory is valid
+			const result = await deployToVercel(options);
+			expect(result.url).toBe('https://test.vercel.app');
 		});
 	});
 });
